@@ -1,3 +1,6 @@
+if (typeof getPieceAt !== 'function') {
+    window.getPieceAt = (x, y) => pieces.find(p => p.x === x && p.y === y);
+}
 let mgRookTimer = null, mgRookTick = 0, mgRookTimeLeft = 60;
 let mgRookLoaded = 0, mgRookMoves = 0;
 
