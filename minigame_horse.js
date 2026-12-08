@@ -3,8 +3,40 @@ let mgHorseMode = 'SOLO', mgHorseTurn = 'red', mgHorseTurns = 30;
 let mgHorseFire = { red: 3, black: 3 }, mgHorseFireMode = false;
 let mgHorseScore = { red: 0, black: 0 };
 
+// 動態注入樣式：在馬之試煉期間徹底隱藏所有紅圈、紅框與吃子提示紅環
+function ensureHorseCleanStyle() {
+    if (document.getElementById('mg-horse-clean-css')) return;
+    const style = document.createElement('style');
+    style.id = 'mg-horse-clean-css';
+    style.innerHTML = `
+        .mg-grass-piece {
+            border: 2px solid #27ae60 !important;
+            background: rgba(232, 248, 245, 0.92) !important;
+            box-shadow: none !important;
+            outline: none !important;
+        }
+        .mg-grass-piece::before,
+        .mg-grass-piece::after {
+            display: none !important;
+            content: none !important;
+            border: none !important;
+            box-shadow: none !important;
+        }
+        body.mg-horse-active .cell.capture,
+        body.mg-horse-active .cell.valid-capture,
+        body.mg-horse-active .capture-ring,
+        body.mg-horse-active .move-hint.capture {
+            border-color: rgba(46, 204, 113, 0.5) !important;
+            box-shadow: none !important;
+            background: transparent !important;
+        }
+    `;
+    document.head.appendChild(style);
+}
+
 function startHorseMiniGame() {
     stopHorseMiniGame();
+    ensureHorseCleanStyle();
     if (typeof toggleHintBtn === 'function') toggleHintBtn(false);
     const ov = document.getElementById('blackout-overlay'), txt = document.getElementById('blackout-text');
     ov.style.padding = '25px'; ov.style.justifyContent = 'center';
@@ -28,6 +60,8 @@ function startHorseMiniGame() {
 
 function initHorseMatch(mode) {
     stopHorseMiniGame();
+    ensureHorseCleanStyle();
+    document.body.classList.add('mg-horse-active');
     mgHorseMode = mode; mgHorseTurn = 'red'; mgHorseTimeLeft = 60;
     mgHorseTurns = 30; mgHorseFire = { red: 3, black: 3 }; mgHorseFireMode = false;
     mgHorseScore = { red: 0, black: 0 }; mgHorseTick = 0;
@@ -55,6 +89,7 @@ function initHorseMatch(mode) {
 
 function stopHorseMiniGame() {
     if (mgHorseTimer) { clearInterval(mgHorseTimer); mgHorseTimer = null; }
+    document.body.classList.remove('mg-horse-active');
     document.querySelectorAll('.mg-fx, #horse-fire-bar').forEach(el => el.remove());
 }
 
@@ -95,7 +130,6 @@ function refillHorseGrass(targetCount) {
         attempts++;
         const gx = Math.floor(Math.random() * 9), gy = Math.floor(Math.random() * 10);
         if (!getPieceAt(gx, gy)) {
-            // 維持 side: 'black' 讓 core.js 允許點擊吃草，圖案換成鮮綠的 🍀
             pieces.push({ id: 'grass_' + Date.now() + '_' + Math.random(), type: 'pawn', side: 'black', avatar: '🍀', char: '草', name: '鮮美牧草', isGrass: true, x: gx, y: gy });
             current++;
         }
@@ -107,18 +141,13 @@ function renderHorsePiecesClean() {
     pieces.forEach(p => {
         if (p.isGrass) {
             const dom = document.getElementById('piece-' + p.id);
-            if (dom) {
-                // 清爽綠底框，完全移除紅色指示燈與發光圈
-                dom.style.boxShadow = 'none';
-                dom.style.borderColor = '#27ae60';
-                dom.style.background = 'rgba(232, 248, 245, 0.92)';
-                dom.querySelectorAll('*').forEach(child => {
-                    if (child.tagName !== 'IMG' && !child.innerText.includes('🍀') && !child.innerText.includes('草')) {
-                        child.style.display = 'none';
-                    }
-                });
-            }
+            if (dom) dom.classList.add('mg-grass-piece');
         }
+    });
+    // 清除棋盤格子上所有可能的紅色吃子提示圈
+    document.querySelectorAll('.cell').forEach(c => {
+        c.style.boxShadow = 'none';
+        c.style.borderColor = '';
     });
 }
 
