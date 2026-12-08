@@ -1,32 +1,45 @@
 let mgKingTimer = null, mgKingTick = 0, mgKingTimeLeft = 60;
-let mgKingSaved = 0, mgKingCasualties = 0, mgFallingSoldiers = [];
-const MG_KING_MAX_LOSS = 5;
+let mgKingDodged = 0, mgKingHits = 0, mgArrows = [];
+const MG_KING_MAX_HITS = 3;
 
 function startKingMiniGame() {
     stopKingMiniGame();
+    if (typeof toggleHintBtn === 'function') toggleHintBtn(false);
+    state = 'MG_KING_INTRO';
+    const ov = document.getElementById('blackout-overlay'), txt = document.getElementById('blackout-text'), sb = document.getElementById('start-btn');
+    if (sb) sb.style.display = 'none';
+    ov.style.padding = '25px'; ov.style.justifyContent = 'center';
+    txt.innerHTML = `
+        <h2 style="color:#f1c40f; margin-bottom:12px;">🏹 帥之試煉：八方箭雨</h2>
+        <div style="text-align:left; display:inline-block; color:#f0e6d2; line-height:1.8; font-size:0.95rem; background:rgba(0,0,0,0.4); padding:14px 18px; border-radius:8px; border:1px solid #8c6239;">
+            <p style="margin:4px 0;">👑 <b>走位規則：</b>元帥不可踏出 <b>3×3 九宮</b>，每次只能<b>上下左右移動一格</b>。</p>
+            <p style="margin:4px 0;">⚠️ <b>預警提示：</b>敵軍將從<b>上方、左方、右方</b>射出單發冷箭，發射前會亮起<b style="color:#ff4757;">紅色瞄準線</b>。</p>
+            <p style="margin:4px 0;">🕹️ <b>操作方式：</b>點擊相鄰格子，或使用鍵盤 <b>方向鍵 / WASD</b> 閃避。</p>
+            <p style="margin:4px 0;">🎯 <b>過關條件：</b>撐過 <b>60 秒</b>（最多承受 <b>${MG_KING_MAX_HITS} 箭</b>）。</p>
+        </div>
+        <div style="margin-top:18px; display:flex; gap:12px; justify-content:center;">
+            <button class="nav-btn" style="padding:10px 24px; border-color:#f1c40f; color:#f1c40f; font-weight:bold;" onclick="beginKingMiniGameLoop()">⚔️ 開始挑戰</button>
+            <button class="nav-btn" style="padding:10px 18px;" onclick="showGrandFinale()">🔙 返回大廳</button>
+        </div>`;
+    ov.style.display = 'flex';
+    setTimeout(() => { ov.style.opacity = '1'; }, 30);
+}
+
+function beginKingMiniGameLoop() {
+    stopKingMiniGame();
     const ov = document.getElementById('blackout-overlay');
     if (ov) { ov.style.opacity = '0'; ov.style.display = 'none'; }
-    if (typeof toggleHintBtn === 'function') toggleHintBtn(false);
-
-    state = 'MG_KING';
-    mgKingTick = 0; mgKingTimeLeft = 60;
-    mgKingSaved = 0; mgKingCasualties = 0; mgFallingSoldiers = [];
-
-    boardWrapper.style.opacity = '1';
-    drawKingMiniGameBoard();
-    initCells();
-
+    state = 'MG_KING'; mgKingTick = 0; mgKingTimeLeft = 60; mgKingDodged = 0; mgKingHits = 0; mgArrows = [];
+    boardWrapper.style.opacity = '1'; initCells();
     pieces = [{ id: 'liu_mg', type: 'king', side: 'red', avatar: '👑', char: '帥', name: '劉邦', x: 4, y: 8 }];
     selectedPiece = pieces[0];
-    renderPieces();
-
-    document.getElementById('chapter-title').innerText = '👑 帥之試煉：暗度陳倉（60秒）';
+    drawKingMiniGameBoard(); renderPieces();
+    document.getElementById('chapter-title').innerText = '🏹 帥之試煉：八方箭雨（60秒）';
     updateKingMiniGameHUD();
     document.getElementById('speaker-name').innerText = '劉邦（帥）';
     document.getElementById('speaker-name').style.color = '#f1c40f';
-    document.getElementById('dialogue-text').innerText = '「全軍正在翻越陳倉陡坡！快用【點擊格子】或【鍵盤方向鍵】在九宮內移動，接住躍下的將士！」';
-    document.getElementById('next-indicator').innerText = '● 限時 60 秒・最多容許 5 名傷亡';
-
+    document.getElementById('dialogue-text').innerText = '「四面皆是伏兵！留意紅色瞄準線，在九宮格內靈活閃避冷箭！」';
+    document.getElementById('next-indicator').innerText = '● 限時 60 秒・最多承受 3 箭';
     mgKingTimer = setInterval(updateKingMiniGameLoop, 100);
 }
 
@@ -37,44 +50,45 @@ function stopKingMiniGame() {
 
 function drawKingMiniGameBoard() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = 'rgba(44, 62, 80, 0.25)';
+    ctx.fillRect(OFF + 2.5 * CELL, OFF + 2.8 * CELL, 3 * CELL, 3.7 * CELL);
+    ctx.fillRect(OFF - 0.3 * CELL, OFF + 6.5 * CELL, 2.8 * CELL, 3 * CELL);
+    ctx.fillRect(OFF + 5.5 * CELL, OFF + 6.5 * CELL, 2.8 * CELL, 3 * CELL);
 
-    // 上方山坡背景 (y = 0 ~ 6)
-    const grad = ctx.createLinearGradient(0, 0, 0, OFF + 6.5 * CELL);
-    grad.addColorStop(0, '#4a3b2c'); grad.addColorStop(1, '#b88642');
-    ctx.fillStyle = grad;
-    ctx.fillRect(OFF + 2.5 * CELL, OFF - 10, 3 * CELL, 6.5 * CELL + 10);
+    mgArrows.forEach(a => {
+        if (a.warn > 0) {
+            ctx.save();
+            ctx.strokeStyle = a.warn % 2 === 0 ? 'rgba(255, 71, 87, 0.85)' : 'rgba(255, 165, 2, 0.5)';
+            ctx.lineWidth = 4; ctx.setLineDash([8, 6]); ctx.beginPath();
+            if (a.dir === 'down') { ctx.moveTo(OFF + a.x * CELL, OFF + 3 * CELL); ctx.lineTo(OFF + a.x * CELL, OFF + 9.3 * CELL); }
+            else if (a.dir === 'right') { ctx.moveTo(OFF, OFF + a.y * CELL); ctx.lineTo(OFF + 5.3 * CELL, OFF + a.y * CELL); }
+            else { ctx.moveTo(OFF + 8 * CELL, OFF + a.y * CELL); ctx.lineTo(OFF + 2.7 * CELL, OFF + a.y * CELL); }
+            ctx.stroke(); ctx.restore();
+        }
+    });
 
-    // 山坡 3 條滑道與高度線
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
-    ctx.setLineDash([6, 6]); ctx.lineWidth = 2;
-    for (let c = 3; c <= 5; c++) {
-        ctx.beginPath(); ctx.moveTo(OFF + c * CELL, OFF); ctx.lineTo(OFF + c * CELL, OFF + 6.5 * CELL); ctx.stroke();
-    }
-    ctx.setLineDash([]);
-    for (let r = 0; r <= 6; r++) {
-        ctx.beginPath(); ctx.moveTo(OFF + 2.5 * CELL, OFF + r * CELL); ctx.lineTo(OFF + 5.5 * CELL, OFF + r * CELL); ctx.stroke();
-    }
-
-    // 下方 3×3 九宮接應區 (x = 3~5, y = 7~9)
-    ctx.fillStyle = 'rgba(184, 41, 47, 0.25)';
+    ctx.fillStyle = 'rgba(241, 196, 15, 0.18)';
     ctx.fillRect(OFF + 3 * CELL, OFF + 7 * CELL, 2 * CELL, 2 * CELL);
     ctx.strokeStyle = '#3d2610'; ctx.lineWidth = 3;
     for (let r = 7; r <= 9; r++) { ctx.beginPath(); ctx.moveTo(OFF + 3 * CELL, OFF + r * CELL); ctx.lineTo(OFF + 5 * CELL, OFF + r * CELL); ctx.stroke(); }
     for (let c = 3; c <= 5; c++) { ctx.beginPath(); ctx.moveTo(OFF + c * CELL, OFF + 7 * CELL); ctx.lineTo(OFF + c * CELL, OFF + 9 * CELL); ctx.stroke(); }
-
     ctx.lineWidth = 1.5; ctx.beginPath();
     ctx.moveTo(OFF + 3 * CELL, OFF + 7 * CELL); ctx.lineTo(OFF + 5 * CELL, OFF + 9 * CELL);
-    ctx.moveTo(OFF + 5 * CELL, OFF + 7 * CELL); ctx.lineTo(OFF + 3 * CELL, OFF + 9 * CELL); ctx.stroke();
+    ctx.moveTo(OFF + 5 * CELL, OFF + 7 * CELL); ctx.lineTo(OFF + 3 * CELL, OFF + 9 * CELL);
+    ctx.stroke();
 
-    ctx.font = 'bold 16px "Microsoft JhengHei", serif'; ctx.textAlign = 'center';
-    ctx.fillStyle = '#ffeaa7'; ctx.fillText('⛰️ 陳倉險坡（士兵躍下區）', OFF + 4 * CELL, OFF + 0.4 * CELL);
-    ctx.fillStyle = '#3d2610'; ctx.fillText('⛺ 九宮接應陣（3×3）', OFF + 4 * CELL, OFF + 9.55 * CELL);
+    ctx.font = 'bold 14px "Microsoft JhengHei", serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#3d2610';
+    ctx.fillText('⛺ 九宮帥帳（3×3）', OFF + 4 * CELL, OFF + 9.55 * CELL);
+    ctx.fillStyle = '#c0392b';
+    ctx.fillText('🏹 北面伏兵', OFF + 4 * CELL, OFF + 2.65 * CELL);
+    ctx.fillText('🏹 西面', OFF + 1 * CELL, OFF + 6.35 * CELL);
+    ctx.fillText('🏹 東面', OFF + 7 * CELL, OFF + 6.35 * CELL);
 }
+
 function updateKingMiniGameHUD() {
     const hint = document.getElementById('quest-hint');
-    if (hint) hint.innerHTML = `⏳ 剩餘：<b style="color:#f1c40f;">${mgKingTimeLeft}秒</b> ｜ 🛡️ 接住：<b style="color:#2ecc71;">${mgKingSaved}人</b> ｜ 💔 傷亡：<b style="color:#ff4757;">${mgKingCasualties}/${MG_KING_MAX_LOSS}</b>`;
+    if (hint) hint.innerHTML = `⏳ 剩餘：<b style="color:#f1c40f;">${mgKingTimeLeft}秒</b> ｜ ⚡ 閃避：<b style="color:#2ecc71;">${mgKingDodged}箭</b> ｜ ❤️ 生命：<b style="color:#ff4757;">${MG_KING_MAX_HITS - mgKingHits}/${MG_KING_MAX_HITS}</b>`;
 }
-
 function showMgFloatingText(x, y, text, color) {
     const el = document.createElement('div');
     el.className = 'mg-fx'; el.innerText = text;
@@ -90,57 +104,62 @@ function moveKingInMiniGame(tx, ty) {
     if (!liu) return;
     if (Math.abs(tx - liu.x) + Math.abs(ty - liu.y) === 1 && tx >= 3 && tx <= 5 && ty >= 7 && ty <= 9) {
         liu.x = tx; liu.y = ty;
-        const caught = mgFallingSoldiers.filter(s => s.x === tx && s.y === ty);
-        if (caught.length > 0) {
-            mgKingSaved += caught.length;
-            mgFallingSoldiers = mgFallingSoldiers.filter(s => !(s.x === tx && s.y === ty));
-            if (typeof playMoveSound === 'function') playMoveSound();
-            showMgFloatingText(tx, ty, `🛡️ 接住了！+${caught.length}`, '#2ecc71');
-            updateKingMiniGameHUD();
-        }
+        if (typeof playMoveSound === 'function') playMoveSound();
+        const hitIdx = mgArrows.findIndex(a => a.warn === 0 && a.x === tx && a.y === ty);
+        if (hitIdx !== -1) { mgArrows.splice(hitIdx, 1); handleKingHit(tx, ty); }
         syncMiniGamePieces();
     }
 }
 
+function handleKingHit(x, y) {
+    mgKingHits++;
+    if (typeof playWarnSound === 'function') playWarnSound();
+    boardWrapper.classList.add('shake');
+    setTimeout(() => boardWrapper.classList.remove('shake'), 300);
+    showMgFloatingText(x, y, '💥 中箭！-1', '#ff4757');
+    updateKingMiniGameHUD();
+    if (mgKingHits >= MG_KING_MAX_HITS) finishKingMiniGame(false);
+}
+
 function syncMiniGamePieces() {
     const liu = pieces.find(p => p.id === 'liu_mg');
-    pieces = [liu, ...mgFallingSoldiers.map(s => ({ id: s.id, type: 'pawn', side: 'black', avatar: '🪂', char: `${s.targetY - 6}排`, name: '漢卒', x: s.x, y: s.y }))];
-    renderPieces();
-    document.querySelectorAll('.cell').forEach(cell => {
-        const cx = +cell.dataset.x, cy = +cell.dataset.y;
-        cell.style.boxShadow = mgFallingSoldiers.some(s => s.x === cx && s.targetY === cy) ? 'inset 0 0 10px 3px #f1c40f' : '';
-    });
+    const dirIcon = { down: '⬇️', right: '➡️', left: '⬅️' };
+    pieces = [liu, ...mgArrows.map(a => ({
+        id: a.id, type: 'pawn', side: 'black', avatar: a.warn > 0 ? '⚠️' : dirIcon[a.dir],
+        char: a.warn > 0 ? '瞄準' : '冷箭', name: '敵箭', x: a.x, y: a.y
+    }))];
+    drawKingMiniGameBoard(); renderPieces();
 }
 
 function updateKingMiniGameLoop() {
     if (state !== 'MG_KING') { stopKingMiniGame(); return; }
     mgKingTick++;
-
     if (mgKingTick % 10 === 0) {
         mgKingTimeLeft--; updateKingMiniGameHUD();
         if (mgKingTimeLeft <= 0) { finishKingMiniGame(true); return; }
     }
-
-    const spawnInterval = mgKingTimeLeft > 40 ? 22 : (mgKingTimeLeft > 20 ? 16 : 11);
+    const spawnInterval = mgKingTimeLeft > 40 ? 18 : (mgKingTimeLeft > 20 ? 14 : 10);
     if (mgKingTick % spawnInterval === 1) {
-        mgFallingSoldiers.push({ id: 'sol_' + mgKingTick + '_' + Math.random(), x: 3 + Math.floor(Math.random() * 3), y: 0, targetY: 7 + Math.floor(Math.random() * 3) });
+        const dir = ['down', 'right', 'left'][Math.floor(Math.random() * 3)];
+        const ax = dir === 'down' ? 3 + Math.floor(Math.random() * 3) : (dir === 'right' ? 0 : 8);
+        const ay = dir === 'down' ? 3 : 7 + Math.floor(Math.random() * 3);
+        mgArrows.push({ id: 'arr_' + mgKingTick + '_' + Math.random(), dir, x: ax, y: ay, warn: 8 });
     }
-
-    if (mgKingTick % (mgKingTimeLeft > 20 ? 5 : 4) === 0) {
-        const liu = pieces.find(p => p.id === 'liu_mg'), nextList = [];
-        for (const s of mgFallingSoldiers) {
-            s.y++;
-            if (liu && s.x === liu.x && s.y === liu.y) {
-                mgKingSaved++; if (typeof playMoveSound === 'function') playMoveSound();
-                showMgFloatingText(liu.x, liu.y, '🛡️ 穩穩接住！', '#2ecc71'); updateKingMiniGameHUD();
-            } else if (s.y >= s.targetY) {
-                mgKingCasualties++; if (typeof playWarnSound === 'function') playWarnSound();
-                boardWrapper.classList.add('shake'); setTimeout(() => boardWrapper.classList.remove('shake'), 300);
-                showMgFloatingText(s.x, s.targetY, '💔 摔傷！', '#ff4757'); updateKingMiniGameHUD();
-                if (mgKingCasualties >= MG_KING_MAX_LOSS) { syncMiniGamePieces(); finishKingMiniGame(false); return; }
-            } else nextList.push(s);
+    if (mgKingTick % 2 === 0) {
+        const liu = pieces.find(p => p.id === 'liu_mg'), nextArrows = [];
+        for (const a of mgArrows) {
+            if (a.warn > 0) { a.warn -= 2; nextArrows.push(a); continue; }
+            if (a.dir === 'down') a.y++; else if (a.dir === 'right') a.x++; else a.x--;
+            if (liu && a.x === liu.x && a.y === liu.y) {
+                handleKingHit(liu.x, liu.y);
+                if (state !== 'MG_KING') return;
+                continue;
+            }
+            if ((a.dir === 'down' && a.y > 9) || (a.dir === 'right' && a.x > 5) || (a.dir === 'left' && a.x < 3)) {
+                mgKingDodged++; updateKingMiniGameHUD();
+            } else { nextArrows.push(a); }
         }
-        mgFallingSoldiers = nextList;
+        mgArrows = nextArrows;
     }
     syncMiniGamePieces();
 }
@@ -150,11 +169,12 @@ function finishKingMiniGame(isWin) {
     const ov = document.getElementById('blackout-overlay'), txt = document.getElementById('blackout-text');
     ov.style.padding = '25px'; ov.style.justifyContent = 'center';
     txt.innerHTML = isWin
-        ? `<h2 style="color:#f1c40f;">🏆 暗度陳倉・試煉成功！</h2><p style="color:#f0e6d2;line-height:1.8;">劉邦在陳倉陡坡下成功接應了 <b style="color:#2ecc71;font-size:1.2rem;">${mgKingSaved} 名</b> 漢軍精銳！</p>`
-        : `<h2 style="color:#ff4757;">💔 兵力折損過重・試煉失敗</h2><p style="color:#f0e6d2;line-height:1.8;">傷亡已達 ${MG_KING_MAX_LOSS} 人（接住 <b style="color:#f1c40f;">${mgKingSaved} 名</b>）！<br>提示：留意九宮格內的<b style="color:#f1c40f;">金色預警框</b>提前走位！</p>`;
-    txt.innerHTML += `<div style="margin-top:16px;display:flex;gap:10px;justify-content:center;"><button class="nav-btn" style="padding:8px 18px;border-color:#f1c40f;color:#f1c40f;" onclick="startKingMiniGame()">🔄 再挑戰一次</button><button class="nav-btn" style="padding:8px 18px;" onclick="showGrandFinale()">🔙 返回彩蛋大廳</button></div>`;
+        ? `<h2 style="color:#f1c40f;">🏆 八方箭雨・試煉成功！</h2><p style="color:#f0e6d2;line-height:1.8;">劉邦在九宮帥帳內身法如電，成功閃避了 <b style="color:#2ecc71;font-size:1.2rem;">${mgKingDodged} 支</b> 致命冷箭！</p>`
+        : `<h2 style="color:#ff4757;">💔 身中數箭・試煉失敗</h2><p style="color:#f0e6d2;line-height:1.8;">元帥已承受 ${MG_KING_MAX_HITS} 箭（共閃避 <b style="color:#f1c40f;">${mgKingDodged} 支</b>）！<br>提示：看到<b style="color:#ff4757;">紅色虛線</b>亮起時，立刻往垂直方向走一格躲避！</p>`;
+    txt.innerHTML += `<div style="margin-top:16px;display:flex;gap:10px;justify-content:center;"><button class="nav-btn" style="padding:8px 18px;border-color:#f1c40f;color:#f1c40f;" onclick="beginKingMiniGameLoop()">🔄 再挑戰一次</button><button class="nav-btn" style="padding:8px 18px;" onclick="showGrandFinale()">🔙 返回彩蛋大廳</button></div>`;
     document.getElementById('start-btn').style.display = 'none';
-    ov.style.display = 'flex'; setTimeout(() => { ov.style.opacity = '1'; }, 50);
+    ov.style.display = 'flex';
+    setTimeout(() => { ov.style.opacity = '1'; }, 50);
 }
 
 window.addEventListener('keydown', (e) => {
@@ -167,5 +187,7 @@ window.addEventListener('keydown', (e) => {
     else if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') nx--;
     else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') nx++;
     else return;
-    e.preventDefault(); moveKingInMiniGame(nx, ny);
+    e.preventDefault();
+    moveKingInMiniGame(nx, ny);
 });
+
