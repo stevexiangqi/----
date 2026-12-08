@@ -11,9 +11,9 @@ function startHorseMiniGame() {
     txt.innerHTML = `
         <h2 style="color:#f1c40f; margin-bottom:12px;">🐎 馬之試煉：三軍未動，糧草先行</h2>
         <div style="text-align:left; display:inline-block; color:#f0e6d2; line-height:1.8; font-size:0.95rem; background:rgba(0,0,0,0.4); padding:14px 18px; border-radius:8px; border:1px solid #8c6239;">
-            <p style="margin:4px 0;">🐎 <b>走日收割：</b>依象棋規則走<b>「日」字</b>，踏上糧草（🌾）即可收割得分。</p>
-            <p style="margin:4px 0;">⚠️ <b>絆馬腿規則：</b>緊貼上下左右的糧草會<b>擋住去路</b>，走位前務必留意！</p>
-            <p style="margin:4px 0;">🔥 <b>火攻錦囊：</b>每人自帶 <b>3 次</b>火攻，點擊棋盤上方按鈕可燒除任意糧草開路。</p>
+            <p style="margin:4px 0;">🐎 <b>走日收割：</b>依象棋規則走<b>「日」字</b>，踏上鮮草（🍀）即可收割得分。</p>
+            <p style="margin:4px 0;">⚠️ <b>絆馬腿規則：</b>緊貼上下左右的鮮草會<b>擋住去路</b>，走位前務必留意！</p>
+            <p style="margin:4px 0;">🔥 <b>火攻錦囊：</b>每人自帶 <b>3 次</b>火攻，點擊棋盤上方按鈕可燒除任意鮮草開路。</p>
             <p style="margin:4px 0;">🎯 <b>勝負條件：</b>單人限時 <b>60 秒</b>拼高分；雙人則各走 <b>30 回合</b>比誰糧草多。</p>
         </div>
         <div style="margin-top:16px; display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
@@ -46,8 +46,8 @@ function initHorseMatch(mode) {
     document.getElementById('speaker-name').innerText = '韓信（帥）';
     document.getElementById('speaker-name').style.color = '#f1c40f';
     document.getElementById('dialogue-text').innerText = mode === 'SOLO'
-        ? '「緊貼戰馬上下左右的糧草會【絆馬腿】！無路可走時，可點擊棋盤上方的【🔥火攻開路】燒掉一格障礙！」'
-        : '「紅方先攻！注意上下左右的糧草會【絆馬腿】，善用每人 3 次的【🔥火攻開路】搶佔先機！」';
+        ? '「緊貼戰馬上下左右的鮮草（🍀）會【絆馬腿】！無路可走時，可點擊棋盤上方的【🔥火攻開路】燒掉一格障礙！」'
+        : '「紅方先攻！注意上下左右的鮮草（🍀）會【絆馬腿】，善用每人 3 次的【🔥火攻開路】搶佔先機！」';
     document.getElementById('next-indicator').innerText = mode === 'SOLO' ? '● 限時 60 秒・自帶 3 次火攻' : '● 各走 30 回合・多者為勝';
 
     if (mode === 'SOLO') mgHorseTimer = setInterval(updateHorseMiniGameLoop, 100);
@@ -85,7 +85,7 @@ function updateHorseFireBtn() {
     if (!btn) return;
     const side = mgHorseMode === 'SOLO' ? 'red' : mgHorseTurn;
     const left = mgHorseFire[side];
-    btn.innerText = mgHorseFireMode ? '🔥 請點擊棋盤上的糧草燒除 (點此取消)' : `🔥 火攻開路（剩餘 ${left} 次）`;
+    btn.innerText = mgHorseFireMode ? '🔥 請點擊棋盤上的鮮草燒除 (點此取消)' : `🔥 火攻開路（剩餘 ${left} 次）`;
     btn.style.background = mgHorseFireMode ? '#e67e22' : (left > 0 ? 'rgba(192,57,43,0.92)' : 'rgba(80,80,80,0.8)');
 }
 function refillHorseGrass(targetCount) {
@@ -95,7 +95,8 @@ function refillHorseGrass(targetCount) {
         attempts++;
         const gx = Math.floor(Math.random() * 9), gy = Math.floor(Math.random() * 10);
         if (!getPieceAt(gx, gy)) {
-            pieces.push({ id: 'grass_' + Date.now() + '_' + Math.random(), type: 'pawn', side: 'neutral', avatar: '🌾', char: '糧', name: '軍糧', isGrass: true, x: gx, y: gy });
+            // 維持 side: 'black' 讓 core.js 允許點擊吃草，圖案換成鮮綠的 🍀
+            pieces.push({ id: 'grass_' + Date.now() + '_' + Math.random(), type: 'pawn', side: 'black', avatar: '🍀', char: '草', name: '鮮美牧草', isGrass: true, x: gx, y: gy });
             current++;
         }
     }
@@ -107,12 +108,13 @@ function renderHorsePiecesClean() {
         if (p.isGrass) {
             const dom = document.getElementById('piece-' + p.id);
             if (dom) {
+                // 清爽綠底框，完全移除紅色指示燈與發光圈
                 dom.style.boxShadow = 'none';
-                dom.style.borderColor = '#8c6239';
-                dom.style.background = 'rgba(245, 230, 200, 0.92)';
-                dom.querySelectorAll('span, div, i').forEach(badge => {
-                    if (badge.className && (badge.className.includes('dot') || badge.className.includes('ind') || badge.className.includes('badge'))) {
-                        badge.style.display = 'none';
+                dom.style.borderColor = '#27ae60';
+                dom.style.background = 'rgba(232, 248, 245, 0.92)';
+                dom.querySelectorAll('*').forEach(child => {
+                    if (child.tagName !== 'IMG' && !child.innerText.includes('🍀') && !child.innerText.includes('草')) {
+                        child.style.display = 'none';
                     }
                 });
             }
@@ -124,7 +126,7 @@ function updateHorseMiniGameHUD() {
     const hint = document.getElementById('quest-hint');
     if (!hint) return;
     if (mgHorseMode === 'SOLO') {
-        hint.innerHTML = `⏳ 剩餘：<b style="color:#f1c40f;">${mgHorseTimeLeft}秒</b> ｜ 🌾 糧草：<b style="color:#2ecc71;">${mgHorseScore.red}束</b>`;
+        hint.innerHTML = `⏳ 剩餘：<b style="color:#f1c40f;">${mgHorseTimeLeft}秒</b> ｜ 🍀 糧草：<b style="color:#2ecc71;">${mgHorseScore.red}束</b>`;
     } else {
         const turnTxt = mgHorseTurn === 'red' ? '<b style="color:#ff4757;">紅馬回合</b>' : '<b style="color:#48dbfb;">黑馬回合</b>';
         hint.innerHTML = `${turnTxt} (剩${mgHorseTurns}輪) ｜ 🔴 紅：<b style="color:#ff4757;">${mgHorseScore.red}</b> ｜ 🔵 黑：<b style="color:#48dbfb;">${mgHorseScore.black}</b>`;
@@ -164,7 +166,7 @@ function moveHorseInMiniGame(tx, ty) {
             pieces = pieces.filter(p => p.id !== targetPiece.id);
             mgHorseScore[side]++;
             playCaptureSound();
-            showMgFloatingText(tx, ty, '🌾 +1 糧草', '#2ecc71');
+            showMgFloatingText(tx, ty, '🍀 +1 糧草', '#2ecc71');
             refillHorseGrass(32);
         } else { playMoveSound(); }
 
