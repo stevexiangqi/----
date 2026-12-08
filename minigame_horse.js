@@ -13,7 +13,7 @@ function startHorseMiniGame() {
         <div style="text-align:left; display:inline-block; color:#f0e6d2; line-height:1.8; font-size:0.95rem; background:rgba(0,0,0,0.4); padding:14px 18px; border-radius:8px; border:1px solid #8c6239;">
             <p style="margin:4px 0;">🐎 <b>走日收割：</b>依象棋規則走<b>「日」字</b>，踏上糧草（🌾）即可收割得分。</p>
             <p style="margin:4px 0;">⚠️ <b>絆馬腿規則：</b>緊貼上下左右的糧草會<b>擋住去路</b>，走位前務必留意！</p>
-            <p style="margin:4px 0;">🔥 <b>火攻錦囊：</b>每人自帶 <b>3 次</b>火攻，點擊上方按鈕可燒除任意糧草開路。</p>
+            <p style="margin:4px 0;">🔥 <b>火攻錦囊：</b>每人自帶 <b>3 次</b>火攻，點擊棋盤上方按鈕可燒除任意糧草開路。</p>
             <p style="margin:4px 0;">🎯 <b>勝負條件：</b>單人限時 <b>60 秒</b>拼高分；雙人則各走 <b>30 回合</b>比誰糧草多。</p>
         </div>
         <div style="margin-top:16px; display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
@@ -23,7 +23,7 @@ function startHorseMiniGame() {
         <button class="nav-btn" style="margin-top:12px; padding:6px 16px;" onclick="showGrandFinale()">🔙 返回彩蛋大廳</button>
     `;
     document.getElementById('start-btn').style.display = 'none';
-    ov.style.display = 'flex'; setTimeout(() => { ov.style.opacity = '1'; }, 50);
+    ov.style.display = 'flex'; setTimeout(() => { ov.style.opacity = '1'; }, 30);
 }
 
 function initHorseMatch(mode) {
@@ -40,13 +40,13 @@ function initHorseMatch(mode) {
     }
     refillHorseGrass(32);
     selectedPiece = pieces.find(p => p.side === 'red');
-    renderPieces(); createHorseFireBtn(); updateHorseMiniGameHUD();
+    renderHorsePiecesClean(); createHorseFireBtn(); updateHorseMiniGameHUD();
 
     document.getElementById('chapter-title').innerText = mode === 'SOLO' ? '🐎 馬之試煉：單人搶糧（60秒）' : '🐎 馬之試煉：雙雄爭糧（1v1）';
     document.getElementById('speaker-name').innerText = '韓信（帥）';
     document.getElementById('speaker-name').style.color = '#f1c40f';
     document.getElementById('dialogue-text').innerText = mode === 'SOLO'
-        ? '「緊貼戰馬上下左右的糧草會【絆馬腿】！無路可走時，可點擊上方【🔥火攻開路】燒掉一格障礙！」'
+        ? '「緊貼戰馬上下左右的糧草會【絆馬腿】！無路可走時，可點擊棋盤上方的【🔥火攻開路】燒掉一格障礙！」'
         : '「紅方先攻！注意上下左右的糧草會【絆馬腿】，善用每人 3 次的【🔥火攻開路】搶佔先機！」';
     document.getElementById('next-indicator').innerText = mode === 'SOLO' ? '● 限時 60 秒・自帶 3 次火攻' : '● 各走 30 回合・多者為勝';
 
@@ -55,15 +55,19 @@ function initHorseMatch(mode) {
 
 function stopHorseMiniGame() {
     if (mgHorseTimer) { clearInterval(mgHorseTimer); mgHorseTimer = null; }
-    document.querySelectorAll('.mg-fx, #horse-fire-btn').forEach(el => el.remove());
+    document.querySelectorAll('.mg-fx, #horse-fire-bar').forEach(el => el.remove());
 }
 
 function createHorseFireBtn() {
-    const old = document.getElementById('horse-fire-btn');
+    const old = document.getElementById('horse-fire-bar');
     if (old) old.remove();
+    const bar = document.createElement('div');
+    bar.id = 'horse-fire-bar';
+    bar.style.cssText = 'width:100%; display:flex; justify-content:center; margin:4px 0 6px 0; z-index:45;';
+
     const btn = document.createElement('button');
     btn.id = 'horse-fire-btn'; btn.className = 'nav-btn';
-    btn.style.cssText = 'position:absolute; top:8px; left:50%; transform:translateX(-50%); z-index:45; background:rgba(192,57,43,0.9); border-color:#f1c40f; color:#fff; padding:5px 12px; font-size:0.8rem; box-shadow:0 2px 8px rgba(0,0,0,0.6);';
+    btn.style.cssText = 'background:rgba(192,57,43,0.92); border-color:#f1c40f; color:#fff; padding:5px 16px; font-size:0.85rem; font-weight:bold; box-shadow:0 2px 6px rgba(0,0,0,0.4);';
     btn.onclick = () => {
         if (state !== 'MG_HORSE') return;
         const side = mgHorseMode === 'SOLO' ? 'red' : mgHorseTurn;
@@ -71,7 +75,8 @@ function createHorseFireBtn() {
         mgHorseFireMode = !mgHorseFireMode;
         updateHorseFireBtn();
     };
-    boardWrapper.appendChild(btn);
+    bar.appendChild(btn);
+    boardWrapper.parentNode.insertBefore(bar, boardWrapper);
     updateHorseFireBtn();
 }
 
@@ -80,10 +85,9 @@ function updateHorseFireBtn() {
     if (!btn) return;
     const side = mgHorseMode === 'SOLO' ? 'red' : mgHorseTurn;
     const left = mgHorseFire[side];
-    btn.innerText = mgHorseFireMode ? '🔥 請點擊要燒除的糧草 (取消)' : `🔥 火攻開路 (${left}次)`;
-    btn.style.background = mgHorseFireMode ? '#e67e22' : (left > 0 ? 'rgba(192,57,43,0.9)' : 'rgba(80,80,80,0.8)');
+    btn.innerText = mgHorseFireMode ? '🔥 請點擊棋盤上的糧草燒除 (點此取消)' : `🔥 火攻開路（剩餘 ${left} 次）`;
+    btn.style.background = mgHorseFireMode ? '#e67e22' : (left > 0 ? 'rgba(192,57,43,0.92)' : 'rgba(80,80,80,0.8)');
 }
-
 function refillHorseGrass(targetCount) {
     let current = pieces.filter(p => p.isGrass).length;
     let attempts = 0;
@@ -91,10 +95,29 @@ function refillHorseGrass(targetCount) {
         attempts++;
         const gx = Math.floor(Math.random() * 9), gy = Math.floor(Math.random() * 10);
         if (!getPieceAt(gx, gy)) {
-            pieces.push({ id: 'grass_' + Date.now() + '_' + Math.random(), type: 'pawn', side: 'black', avatar: '🌾', char: '糧', name: '軍糧', isGrass: true, x: gx, y: gy });
+            pieces.push({ id: 'grass_' + Date.now() + '_' + Math.random(), type: 'pawn', side: 'neutral', avatar: '🌾', char: '糧', name: '軍糧', isGrass: true, x: gx, y: gy });
             current++;
         }
     }
+}
+
+function renderHorsePiecesClean() {
+    renderPieces();
+    pieces.forEach(p => {
+        if (p.isGrass) {
+            const dom = document.getElementById('piece-' + p.id);
+            if (dom) {
+                dom.style.boxShadow = 'none';
+                dom.style.borderColor = '#8c6239';
+                dom.style.background = 'rgba(245, 230, 200, 0.92)';
+                dom.querySelectorAll('span, div, i').forEach(badge => {
+                    if (badge.className && (badge.className.includes('dot') || badge.className.includes('ind') || badge.className.includes('badge'))) {
+                        badge.style.display = 'none';
+                    }
+                });
+            }
+        }
+    });
 }
 
 function updateHorseMiniGameHUD() {
@@ -118,7 +141,7 @@ function moveHorseInMiniGame(tx, ty) {
             pieces = pieces.filter(p => p.id !== targetPiece.id);
             mgHorseFire[side]--; mgHorseFireMode = false;
             playCaptureSound(); showMgFloatingText(tx, ty, '🔥 火燒開路！', '#e67e22');
-            renderPieces(); updateHorseFireBtn();
+            renderHorsePiecesClean(); updateHorseFireBtn();
         } else { playWarnSound(); }
         return;
     }
@@ -151,7 +174,7 @@ function moveHorseInMiniGame(tx, ty) {
             if (mgHorseTurns <= 0) { finishHorseMiniGame(); return; }
             selectedPiece = pieces.find(p => p.side === mgHorseTurn && !p.isGrass);
         }
-        renderPieces(); updateHorseMiniGameHUD(); updateHorseFireBtn();
+        renderHorsePiecesClean(); updateHorseMiniGameHUD(); updateHorseFireBtn();
     } else { playWarnSound(); }
 }
 
