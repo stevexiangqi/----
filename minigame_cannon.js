@@ -1,7 +1,6 @@
 let mgCannonTimer = null, mgCannonTick = 0, mgCannonTimeLeft = 90;
 let mgCannonScore = 0, mgCannonShots = 0, mgCannonMoves = 0;
 
-// 注入專屬樣式：炮架與小糧倉不發光，僅大糧倉有明顯金色閃亮提示
 function ensureCannonCleanStyle() {
     if (document.getElementById('mg-cannon-clean-css')) return;
     const style = document.createElement('style');
@@ -42,7 +41,7 @@ function startCannonMiniGame() {
         <h2 style="color:#f1c40f; margin-bottom:12px;">💣 炮之試煉：霹靂轟倉</h2>
         <div style="text-align:left; display:inline-block; color:#f0e6d2; line-height:1.8; font-size:0.95rem; background:rgba(0,0,0,0.4); padding:14px 18px; border-radius:8px; border:1px solid #8c6239;">
             <p style="margin:4px 0;">💣 <b>隨機登場：</b>霹靂炮會隨機出現在<b>最底線任一格</b>，點擊底線空位即可移動。</p>
-            <p style="margin:4px 0;">🪨 <b>隔架轟炸：</b>己方陣地（第 2～5 排）每列有 <b>0～2 個炮架</b>，移到<b>剛好隔 1 個炮架</b>的直線即可開炮。</p>
+            <p style="margin:4px 0;">🗿 <b>隔架轟炸：</b>己方陣地（第 2～4 排）每列有 <b>0～2 個界碑炮架</b>，移到<b>剛好隔 1 個炮架</b>的直線即可開炮。</p>
             <p style="margin:4px 0;">🔄 <b>兩回合刷新：</b>必須在 <b>2 個移動回合內</b>成功開炮得分；若<b>得分</b>或<b>滿 2 回合未吃棋</b>，地圖將立刻刷新！</p>
             <p style="margin:4px 0;">🎯 <b>得分目標：</b>限時 <b>90 秒</b>，優先鎖定發光的 <b>🏯大糧倉(+30分)</b> 或 <b>⛺小糧倉(+10分)</b>。</p>
         </div>
@@ -65,7 +64,7 @@ function beginCannonMiniGameLoop() {
     document.getElementById('chapter-title').innerText = '💣 炮之試煉：霹靂轟倉（90秒）';
     document.getElementById('speaker-name').innerText = '張良（仕）';
     document.getElementById('speaker-name').style.color = '#48dbfb';
-    document.getElementById('dialogue-text').innerText = '「炮車已隨機就位！請在 2 個移動回合內，移到【剛好隔 1 個炮架】的直線轟毀對岸敵軍！」';
+    document.getElementById('dialogue-text').innerText = '「炮車已隨機就位！請在 2 個移動回合內，移到【剛好隔 1 個界碑炮架】的直線轟毀對岸敵軍！」';
     document.getElementById('next-indicator').innerText = '● 限時 90 秒・大糧倉 +30 分 / 小糧倉 +10 分';
     mgCannonTimer = setInterval(updateCannonMiniGameLoop, 100);
 }
@@ -87,8 +86,9 @@ function generateCannonBoard() {
     pieces.push({ id: 'granary_big_' + Math.random(), type: 'king', side: 'black', avatar: '🏯', char: '大倉', name: '楚軍大糧倉(+30分)', pts: 30, isBig: true, x: bigCol, y: bigRow });
     used.add(`${bigCol},${bigRow}`);
 
-    const guaranteedMountRow = 5 + Math.floor(Math.random() * 4);
-    pieces.push({ id: `mount_guaranteed_${Math.random()}`, type: 'advisor', side: 'black', avatar: '🪨', char: '炮架', name: '山石炮架', isMount: true, x: bigCol, y: guaranteedMountRow });
+    // 炮架限定在第 2~4 橫線（y = 6, 7, 8），換成界碑石像圖案 🗿
+    const guaranteedMountRow = 6 + Math.floor(Math.random() * 3);
+    pieces.push({ id: `mount_guaranteed_${Math.random()}`, type: 'advisor', side: 'black', avatar: '🗿', char: '炮架', name: '界碑炮架', isMount: true, x: bigCol, y: guaranteedMountRow });
     used.add(`${bigCol},${guaranteedMountRow}`);
 
     let smallAdded = 0;
@@ -104,16 +104,15 @@ function generateCannonBoard() {
     for (let col = 0; col < 9; col++) {
         if (col === bigCol) continue;
         const count = Math.floor(Math.random() * 3);
-        const rows = [5, 6, 7, 8].sort(() => Math.random() - 0.5);
+        const rows = [6, 7, 8].sort(() => Math.random() - 0.5);
         for (let i = 0; i < count; i++) {
             const my = rows[i];
-            pieces.push({ id: `mount_${col}_${my}_${Math.random()}`, type: 'advisor', side: 'black', avatar: '🪨', char: '炮架', name: '山石炮架', isMount: true, x: col, y: my });
+            pieces.push({ id: `mount_${col}_${my}_${Math.random()}`, type: 'advisor', side: 'black', avatar: '🗿', char: '炮架', name: '界碑炮架', isMount: true, x: col, y: my });
         }
     }
 
     drawBoard(); renderCannonPiecesStyled(); updateCannonMiniGameHUD();
 }
-// 渲染棋子：關閉炮架與小糧倉的發光提示，僅保留大糧倉明顯提示
 function renderCannonPiecesStyled() {
     renderPieces();
     pieces.forEach(p => {
@@ -200,7 +199,7 @@ function moveCannonInMiniGame(tx, ty) {
         }
     } else if (targetPiece && targetPiece.isMount) {
         playWarnSound();
-        showMgFloatingText(tx, ty, '🪨 這是炮架，請點後方的敵軍！', '#f1c40f');
+        showMgFloatingText(tx, ty, '🗿 這是界碑炮架，請點後方的敵軍！', '#f1c40f');
     } else {
         playWarnSound();
     }
