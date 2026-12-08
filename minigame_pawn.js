@@ -13,7 +13,7 @@ function startPawnMiniGame() {
         <h2 style="color:#f1c40f; margin-bottom:12px;">🔥 兵之試煉：小兵封侯</h2>
         <div style="text-align:left; display:inline-block; color:#f0e6d2; line-height:1.8; font-size:0.95rem; background:rgba(0,0,0,0.4); padding:14px 18px; border-radius:8px; border:1px solid #8c6239;">
             <p style="margin:4px 0;">♟️ <b>過河小卒：</b>從己方第 4 線中央出發，只能<b>向前、向左、向右</b>移動（支援 <b>↑←→ / WAD</b>）。</p>
-            <p style="margin:4px 0;">⚔️ <b>過河吞併：</b>過河後有 <b>6～8 名敵兵</b>（每人 <b>+5 或 +10 戰力</b>），吞併壯大後斬殺底線<b>楚將(👹)</b>即可晉升！</p>
+            <p style="margin:4px 0;">⚔️ <b>過河吞併：</b>過河後有 <b>6～8 名敵兵</b>（每人 <b>+5 或 +10 戰力</b>），吞併壯大後斬殺底線正中央<b>楚將(👹)</b>即可晉升！</p>
             <p style="margin:4px 0;">🏹 <b>閃避冷箭：</b>戰場隨機出現 <b>🎯 瞄準記號</b>，1.2 秒後未離開將損失 15 戰力。</p>
             <p style="margin:4px 0;">🥁 <b>戰歌鼓舞：</b>每局有 <b>2 次</b>機會點擊上方按鈕，立刻 <b>+100 戰力</b>（限時 60 秒）。</p>
         </div>
@@ -35,7 +35,7 @@ function beginPawnMiniGameLoop() {
     document.getElementById('chapter-title').innerText = '🔥 兵之試煉：小兵封侯（60秒）';
     document.getElementById('speaker-name').innerText = '韓信（帥）';
     document.getElementById('speaker-name').style.color = '#f1c40f';
-    document.getElementById('dialogue-text').innerText = '「過河後吞併 6～8 名敵兵（+5/+10戰力），累積足夠戰力斬殺底線楚將！緊急時可擂響【🥁 戰歌】+100戰力！」';
+    document.getElementById('dialogue-text').innerText = '「過河後吞併 6～8 名敵兵（+5/+10戰力），累積足夠戰力斬殺底線正中央楚將！緊急時可擂響【🥁 戰歌】+100戰力！」';
     document.getElementById('next-indicator').innerText = '● 每局自帶 2 次戰歌鼓舞（+100戰力）';
     mgPawnTimer = setInterval(updatePawnMiniGameLoop, 100);
 }
@@ -84,24 +84,22 @@ function getPawnRankName() {
 
 function setupPawnStage(stage) {
     document.querySelectorAll('.mg-arrow-warn').forEach(el => el.remove());
-    // 敵將每關穩步上升 35（第1關45、第2關80、第3關115、第4關150），確保不卡死
     const bossPower = 10 + stage * 35;
-    const bossX = 2 + Math.floor(Math.random() * 5);
 
-    // 玩家固定由己方第 4 橫線正中央 (x=4, y=6) 出現
+    // 玩家固定由第 4 橫線正中央 (x=4, y=6) 出發，敵將固定在最後一條線正中央 (x=4, y=0)
     pieces = [
         { id: 'pawn_hero', type: 'pawn', side: 'red', avatar: '🔥', char: '兵', name: `漢軍${getPawnRankName()} (戰力:${mgPawnPower})`, x: 4, y: 6 },
-        { id: 'pawn_boss', type: 'king', side: 'black', avatar: '👹', char: '將', name: `楚將 (戰力:${bossPower})`, power: bossPower, isBoss: true, x: bossX, y: 0 }
+        { id: 'pawn_boss', type: 'king', side: 'black', avatar: '👹', char: '將', name: `楚將 (戰力:${bossPower})`, power: bossPower, isBoss: true, x: 4, y: 0 }
     ];
     selectedPiece = pieces[0];
-    const used = new Set(['4,6', `${bossX},0`]);
+    const used = new Set(['4,6', '4,0']);
 
-    // 過河後（y = 1~4）隨機出現 6~8 個敵人，每人 +5 或 +10 戰力
-    const enemyCount = 6 + Math.floor(Math.random() * 3); // 6, 7, 或 8 個
+    // 過河後（y = 0~4，避開敵將格子）隨機出現 6~8 個敵人，每人 +5 或 +10 戰力
+    const enemyCount = 6 + Math.floor(Math.random() * 3);
     let added = 0;
     while (added < enemyCount) {
         const ex = Math.floor(Math.random() * 9);
-        const ey = 1 + Math.floor(Math.random() * 4); // y = 1~4（過河後區域）
+        const ey = Math.floor(Math.random() * 5);
         if (!used.has(`${ex},${ey}`)) {
             used.add(`${ex},${ey}`);
             const pwr = Math.random() < 0.5 ? 5 : 10;
@@ -143,6 +141,12 @@ function movePawnInMiniGame(tx, ty) {
     const hero = pieces.find(p => p.id === 'pawn_hero');
     if (!hero) return;
 
+    // 嚴格邊界檢查：禁止兵走出棋盤（x 必須在 0~8，y 必須在 0~9）
+    if (tx < 0 || tx > 8 || ty < 0 || ty > 9) {
+        playWarnSound();
+        return;
+    }
+
     const dx = tx - hero.x, dy = ty - hero.y;
     const isValidStep = (dy === -1 && dx === 0) || (dy === 0 && Math.abs(dx) === 1);
     if (!isValidStep) {
@@ -156,6 +160,7 @@ function movePawnInMiniGame(tx, ty) {
         if (mgPawnPower >= target.power) {
             playCaptureSound();
             if (target.isBoss) {
+                // 只有正面打敗底線正中央的敵將，才晉升並進入下一關
                 mgPawnKills++; mgPawnStage++;
                 showMgFloatingText(tx, ty, `👑 斬將封賞！晉升【${getPawnRankName()}】`, '#f1c40f');
                 setupPawnStage(mgPawnStage);
@@ -174,16 +179,10 @@ function movePawnInMiniGame(tx, ty) {
             hero.name = `漢軍${getPawnRankName()} (戰力:${mgPawnPower})`;
             boardWrapper.classList.add('shake');
             setTimeout(() => boardWrapper.classList.remove('shake'), 250);
-            showMgFloatingText(tx, ty, `💥 戰力不足！還差 ${target.power - mgPawnPower} 點`, '#ff4757');
+            showMgFloatingText(tx, ty, `💥 不敵敵將！還差 ${target.power - mgPawnPower} 戰力`, '#ff4757');
         }
     } else {
         hero.x = tx; hero.y = ty; playMoveSound();
-    }
-
-    if (hero.y === 0) {
-        showMgFloatingText(hero.x, 0, '🔄 抵達底線未斬將！重整戰陣！', '#48dbfb');
-        setupPawnStage(mgPawnStage);
-        return;
     }
 
     renderPieces(); renderPawnPowerBadges(); updatePawnMiniGameHUD();
