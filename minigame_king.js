@@ -1,3 +1,18 @@
+if (typeof getPieceAt !== 'function') {
+    window.getPieceAt = (x, y) => pieces.find(p => p.x === x && p.y === y);
+}
+if (typeof showMgFloatingText !== 'function') {
+    window.showMgFloatingText = (x, y, text, color) => {
+        const el = document.createElement('div');
+        el.className = 'mg-fx'; el.innerText = text;
+        el.style.cssText = `position:absolute; left:${OFF + x * CELL}px; top:${OFF + y * CELL - 26}px; transform:translateX(-50%); background:rgba(0,0,0,0.8); color:${color}; font-weight:bold; font-size:0.75rem; padding:2px 6px; border-radius:4px; pointer-events:none; z-index:40; white-space:nowrap; transition:all 0.6s ease-out;`;
+        gridLayer.appendChild(el);
+        setTimeout(() => { el.style.top = (OFF + y * CELL - 46) + 'px'; el.style.opacity = '0'; }, 30);
+        setTimeout(() => el.remove(), 650);
+    };
+}
+
+
 let mgKingTimer = null, mgKingTick = 0, mgKingTimeLeft = 60;
 let mgKingDodged = 0, mgKingHits = 0, mgArrows = [];
 const MG_KING_MAX_HITS = 3;
