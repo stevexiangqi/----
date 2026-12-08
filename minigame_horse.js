@@ -48,7 +48,7 @@ function initHorseMatch(mode) {
         pieces.push({ id: 'horse_black', type: 'horse', side: 'black', avatar: '🦄', char: '馬', name: '楚騎', x: 6, y: 2 });
     }
     selectedPiece = pieces[0];
-    refillHorseGrass(48);
+    refillHorseGrass(32);
     renderPieces();
     createFireBtn();
     updateHorseMiniGameHUD();
