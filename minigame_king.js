@@ -1,3 +1,40 @@
+(function hideMiniGameRedRings() {
+    if (document.getElementById('mg-no-red-ring-css')) return;
+    const style = document.createElement('style');
+    style.id = 'mg-no-red-ring-css';
+    style.innerHTML = `
+        /* 只要處於任何試煉小遊戲（state 以 MG_ 開頭），一律隱藏目標紅圈與吃子紅框 */
+        body[data-mg="true"] .capture-ring,
+        body[data-mg="true"] .capture-dot,
+        body[data-mg="true"] .valid-capture,
+        body[data-mg="true"] .cell.capture,
+        body[data-mg="true"] .cell.can-capture,
+        body[data-mg="true"] .piece.black.targetable,
+        body[data-mg="true"] .piece.capture-target {
+            display: none !important;
+            border-color: transparent !important;
+            box-shadow: none !important;
+        }
+        /* 針對直接加在黑方棋子上的紅色外光圈或偽元素 */
+        body[data-mg="true"] .piece.black {
+            box-shadow: 0 3px 6px rgba(0,0,0,0.45) !important;
+            animation: none !important;
+        }
+        body[data-mg="true"] .piece.black::before,
+        body[data-mg="true"] .piece.black::after {
+            display: none !important;
+            content: none !important;
+        }
+    `;
+    document.head.appendChild(style);
+
+    // 自動偵測目前是否正在玩小遊戲（MG_ 開頭狀態）
+    setInterval(() => {
+        const isMg = typeof state === 'string' && state.startsWith('MG_');
+        document.body.setAttribute('data-mg', isMg ? 'true' : 'false');
+    }, 200);
+})();
+
 if (typeof getPieceAt !== 'function') {
     window.getPieceAt = (x, y) => pieces.find(p => p.x === x && p.y === y);
 }
