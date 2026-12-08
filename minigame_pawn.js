@@ -1,6 +1,13 @@
 let mgPawnTimer = null, mgPawnTick = 0, mgPawnTimeLeft = 60;
 let mgPawnPower = 20, mgPawnStage = 1, mgPawnKills = 0, mgPawnDrumLeft = 2;
-const PAWN_RANKS = ['過河小卒', '伍長', '什長', '百夫長', '千夫長', '裨將軍', '偏將軍', '鎮國大將軍', '封侯拜相'];
+
+// 擴充至 16 級完整軍功官階，增加闖關晉升與收集成就感
+const PAWN_RANKS = [
+    '過河小卒', '伍長', '什長', '屯長',
+    '百夫長', '軍候', '千夫長', '牙門將',
+    '裨將軍', '偏將軍', '討逆將軍', '征西將軍',
+    '鎮國大將軍', '驃騎將軍', '大司馬', '封侯拜相'
+];
 
 function startPawnMiniGame() {
     stopPawnMiniGame();
@@ -13,9 +20,9 @@ function startPawnMiniGame() {
         <h2 style="color:#f1c40f; margin-bottom:12px;">🔥 兵之試煉：小兵封侯</h2>
         <div style="text-align:left; display:inline-block; color:#f0e6d2; line-height:1.8; font-size:0.95rem; background:rgba(0,0,0,0.4); padding:14px 18px; border-radius:8px; border:1px solid #8c6239;">
             <p style="margin:4px 0;">♟️ <b>過河小卒：</b>從己方第 4 線中央出發，只能<b>向前、向左、向右</b>移動（支援 <b>↑←→ / WAD</b>）。</p>
-            <p style="margin:4px 0;">⚔️ <b>過河吞併：</b>過河後有 <b>6～8 名敵兵</b>（每人 <b>+5 或 +10 戰力</b>），吞併壯大後斬殺底線正中央<b>楚將(👹)</b>即可晉升！</p>
-            <p style="margin:4px 0;">🏹 <b>閃避冷箭：</b>戰場隨機出現 <b>🎯 瞄準記號</b>，1.2 秒後未離開將損失 15 戰力。</p>
-            <p style="margin:4px 0;">🥁 <b>戰歌鼓舞：</b>每局有 <b>2 次</b>機會點擊上方按鈕，立刻 <b>+100 戰力</b>（限時 60 秒）。</p>
+            <p style="margin:4px 0;">⚔️ <b>過河吞併：</b>過河後 4 條線內有 <b>6～8 名敵兵</b>（<b>+5/+10 戰力</b>），吞併後斬殺底線<b>楚將(👹)</b>即可晉升！</p>
+            <p style="margin:4px 0;">🎖️ <b>十六階封侯：</b>從「過河小卒」一路晉升至「封侯拜相」，共 <b>16 階官職</b>等你收集！</p>
+            <p style="margin:4px 0;">🥁 <b>戰歌鼓舞：</b>每局有 <b>2 次</b>機會點擊棋盤上方戰歌按鈕，立刻 <b>+100 戰力</b>（限時 60 秒）。</p>
         </div>
         <div style="margin-top:18px; display:flex; gap:12px; justify-content:center;">
             <button class="nav-btn" style="padding:10px 24px; border-color:#f1c40f; color:#f1c40f; font-weight:bold;" onclick="beginPawnMiniGameLoop()">⚔️ 開始挑戰</button>
@@ -35,31 +42,37 @@ function beginPawnMiniGameLoop() {
     document.getElementById('chapter-title').innerText = '🔥 兵之試煉：小兵封侯（60秒）';
     document.getElementById('speaker-name').innerText = '韓信（帥）';
     document.getElementById('speaker-name').style.color = '#f1c40f';
-    document.getElementById('dialogue-text').innerText = '「過河後吞併 6～8 名敵兵（+5/+10戰力），累積足夠戰力斬殺底線正中央楚將！緊急時可擂響【🥁 戰歌】+100戰力！」';
-    document.getElementById('next-indicator').innerText = '● 每局自帶 2 次戰歌鼓舞（+100戰力）';
+    document.getElementById('dialogue-text').innerText = '「過河後 4 條線內吞併敵兵（+5/+10戰力），斬殺底線楚將即可晉升官階！危急時可點擊棋盤上方的【🥁 擂響戰歌】！」';
+    document.getElementById('next-indicator').innerText = '● 共 16 階官職・自帶 2 次戰歌鼓舞（+100戰力）';
     mgPawnTimer = setInterval(updatePawnMiniGameLoop, 100);
 }
 
 function stopPawnMiniGame() {
     if (mgPawnTimer) { clearInterval(mgPawnTimer); mgPawnTimer = null; }
-    document.querySelectorAll('.mg-fx, .mg-arrow-warn, #pawn-drum-btn').forEach(el => el.remove());
+    document.querySelectorAll('.mg-fx, .mg-arrow-warn, #pawn-drum-bar').forEach(el => el.remove());
 }
 
+// 將戰歌按鈕移出棋盤外正上方，完全不遮擋底線敵將與棋盤
 function createPawnDrumBtn() {
-    const old = document.getElementById('pawn-drum-btn');
+    const old = document.getElementById('pawn-drum-bar');
     if (old) old.remove();
+    const bar = document.createElement('div');
+    bar.id = 'pawn-drum-bar';
+    bar.style.cssText = 'width:100%; display:flex; justify-content:center; margin:4px 0 6px 0; z-index:45;';
+
     const btn = document.createElement('button');
     btn.id = 'pawn-drum-btn'; btn.className = 'nav-btn';
-    btn.style.cssText = 'position:absolute; top:8px; left:50%; transform:translateX(-50%); z-index:45; background:rgba(192,57,43,0.92); border-color:#f1c40f; color:#fff; padding:5px 14px; font-size:0.82rem; box-shadow:0 2px 10px rgba(0,0,0,0.65); font-weight:bold;';
+    btn.style.cssText = 'background:rgba(192,57,43,0.92); border-color:#f1c40f; color:#fff; padding:5px 16px; font-size:0.85rem; box-shadow:0 2px 6px rgba(0,0,0,0.4); font-weight:bold;';
     btn.onclick = triggerPawnDrum;
-    boardWrapper.appendChild(btn);
+    bar.appendChild(btn);
+    boardWrapper.parentNode.insertBefore(bar, boardWrapper);
     updatePawnDrumBtn();
 }
 
 function updatePawnDrumBtn() {
     const btn = document.getElementById('pawn-drum-btn');
     if (!btn) return;
-    btn.innerText = mgPawnDrumLeft > 0 ? `🥁 擂響戰歌 +100戰力 (${mgPawnDrumLeft}次)` : '🥁 戰歌次數已用盡 (0次)';
+    btn.innerText = mgPawnDrumLeft > 0 ? `🥁 擂響戰歌 +100戰力（剩餘 ${mgPawnDrumLeft} 次）` : '🥁 戰歌次數已用盡（0 次）';
     btn.style.background = mgPawnDrumLeft > 0 ? 'rgba(192,57,43,0.92)' : 'rgba(80,80,80,0.8)';
 }
 
@@ -86,7 +99,7 @@ function setupPawnStage(stage) {
     document.querySelectorAll('.mg-arrow-warn').forEach(el => el.remove());
     const bossPower = 10 + stage * 35;
 
-    // 玩家固定由第 4 橫線正中央 (x=4, y=6) 出發，敵將固定在最後一條線正中央 (x=4, y=0)
+    // 玩家固定由第 4 橫線正中央 (x=4, y=6) 出發，最後一條線 (y=0) 只有正中央敵將
     pieces = [
         { id: 'pawn_hero', type: 'pawn', side: 'red', avatar: '🔥', char: '兵', name: `漢軍${getPawnRankName()} (戰力:${mgPawnPower})`, x: 4, y: 6 },
         { id: 'pawn_boss', type: 'king', side: 'black', avatar: '👹', char: '將', name: `楚將 (戰力:${bossPower})`, power: bossPower, isBoss: true, x: 4, y: 0 }
@@ -94,12 +107,12 @@ function setupPawnStage(stage) {
     selectedPiece = pieces[0];
     const used = new Set(['4,6', '4,0']);
 
-    // 過河後（y = 0~4，避開敵將格子）隨機出現 6~8 個敵人，每人 +5 或 +10 戰力
-    const enemyCount = 6 + Math.floor(Math.random() * 3);
+    // 對方士兵嚴格限制在「過河後 4 條線內」（y = 1, 2, 3, 4），絕不佔用最後一條線 (y = 0)
+    const enemyCount = 6 + Math.floor(Math.random() * 3); // 6~8 個
     let added = 0;
     while (added < enemyCount) {
         const ex = Math.floor(Math.random() * 9);
-        const ey = Math.floor(Math.random() * 5);
+        const ey = 1 + Math.floor(Math.random() * 4); // y = 1 ~ 4
         if (!used.has(`${ex},${ey}`)) {
             used.add(`${ex},${ey}`);
             const pwr = Math.random() < 0.5 ? 5 : 10;
@@ -132,7 +145,8 @@ function renderPawnPowerBadges() {
 function updatePawnMiniGameHUD() {
     const hint = document.getElementById('quest-hint');
     if (hint) {
-        hint.innerHTML = `⏳ <b style="color:#f1c40f;">${mgPawnTimeLeft}秒</b> ｜ 🎖️ <b style="color:#48dbfb;">${getPawnRankName()} (第${mgPawnStage}關)</b> ｜ 🔥 戰力：<b style="color:#2ecc71;">${mgPawnPower}</b>`;
+        const rankIdx = Math.min(PAWN_RANKS.length, mgPawnStage);
+        hint.innerHTML = `⏳ <b style="color:#f1c40f;">${mgPawnTimeLeft}秒</b> ｜ 🎖️ <b style="color:#48dbfb;">${getPawnRankName()} (${rankIdx}/${PAWN_RANKS.length}階)</b> ｜ 🔥 戰力：<b style="color:#2ecc71;">${mgPawnPower}</b>`;
     }
 }
 
@@ -141,7 +155,6 @@ function movePawnInMiniGame(tx, ty) {
     const hero = pieces.find(p => p.id === 'pawn_hero');
     if (!hero) return;
 
-    // 嚴格邊界檢查：禁止兵走出棋盤（x 必須在 0~8，y 必須在 0~9）
     if (tx < 0 || tx > 8 || ty < 0 || ty > 9) {
         playWarnSound();
         return;
@@ -160,7 +173,6 @@ function movePawnInMiniGame(tx, ty) {
         if (mgPawnPower >= target.power) {
             playCaptureSound();
             if (target.isBoss) {
-                // 只有正面打敗底線正中央的敵將，才晉升並進入下一關
                 mgPawnKills++; mgPawnStage++;
                 showMgFloatingText(tx, ty, `👑 斬將封賞！晉升【${getPawnRankName()}】`, '#f1c40f');
                 setupPawnStage(mgPawnStage);
@@ -228,10 +240,11 @@ function updatePawnMiniGameLoop() {
 
 function finishPawnMiniGame() {
     stopPawnMiniGame(); state = 'MG_PAWN_END';
+    const rankIdx = Math.min(PAWN_RANKS.length, mgPawnStage);
     const ov = document.getElementById('blackout-overlay'), txt = document.getElementById('blackout-text');
     ov.style.padding = '25px'; ov.style.justifyContent = 'center';
     txt.innerHTML = `<h2 style="color:#f1c40f;">🔥 小兵封侯・試煉結算</h2>
-        <p style="color:#f0e6d2;line-height:1.9;">最終官職：<b style="color:#48dbfb;font-size:1.25rem;">【${getPawnRankName()}】</b><br>最終戰力：<b style="color:#2ecc71;font-size:1.2rem;">${mgPawnPower}</b>（共斬敵 ${mgPawnKills} 名）</p>
+        <p style="color:#f0e6d2;line-height:1.9;">最終官職：<b style="color:#48dbfb;font-size:1.25rem;">【${getPawnRankName()}】</b>（第 ${rankIdx}/${PAWN_RANKS.length} 階）<br>最終戰力：<b style="color:#2ecc71;font-size:1.2rem;">${mgPawnPower}</b>（共斬敵 ${mgPawnKills} 名）</p>
         <div style="margin-top:16px;display:flex;gap:10px;justify-content:center;">
             <button class="nav-btn" style="padding:8px 18px;border-color:#f1c40f;color:#f1c40f;" onclick="beginPawnMiniGameLoop()">🔄 再闖一次</button>
             <button class="nav-btn" style="padding:8px 18px;" onclick="showGrandFinale()">🔙 返回彩蛋大廳</button>
