@@ -73,22 +73,26 @@
         </div>
     </div>
 
-    <!-- 100% 對應資料夾實際檔案名稱與正確載入順序 -->
-    <script src="story.js"></script>
-    <script src="sound.js"></script>
-    <script src="board.js"></script>
-    <script src="ch1.js"></script>
-    <script src="ch2.js"></script>
-    <script src="ch3.js"></script>
-    <script src="ch4.js"></script>
-    <script src="ch5.js"></script>
-    <script src="ch6_data.js"></script>
-    <script src="ch6.js"></script>
-    <script src="minigame_king.js"></script>
-    <script src="minigame_rook.js"></script>
-    <script src="minigame_horse.js"></script>
-    <script src="minigame_cannon.js"></script>
-    <script src="minigame_pawn.js"></script>
-    <script src="core.js"></script>
+<!-- 核心檔案必須先載入 -->
+<script src="story.js"></script>
+<script src="sound.js"></script>
+<script src="board.js"></script>
+<script src="core.js"></script>
+
+<!-- 章節劇情 -->
+<script src="ch1.js"></script>
+<script src="ch2.js"></script>
+<script src="ch3.js"></script>
+<script src="ch4.js"></script>
+<script src="ch5.js"></script>
+<script src="ch6_data.js"></script>
+<script src="ch6.js"></script>
+
+<!-- 試煉小遊戲放在最後 -->
+<script src="minigame_king.js"></script>
+<script src="minigame_rook.js"></script>
+<script src="minigame_horse.js"></script>
+<script src="minigame_cannon.js"></script>
+<script src="minigame_pawn.js"></script>
 </body>
 </html>
