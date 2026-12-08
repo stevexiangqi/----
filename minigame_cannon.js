@@ -41,36 +41,42 @@ function beginCannonMiniGameLoop() {
 
 function stopCannonMiniGame() {
     if (mgCannonTimer) { clearInterval(mgCannonTimer); mgCannonTimer = null; }
-    document.querySelectorAll('.mg-fx').forEach(el => el.remove());
+    document.querySelectorAll('.mg-fx, .mg-boom').forEach(el => el.remove());
 }
 
 function generateCannonBoard() {
     mgCannonMoves = 0;
-    // 炮隨機出現在底線（y=9）的任一縱線（0~8）
     const cx = Math.floor(Math.random() * 9);
     pieces = [{ id: 'cannon_mg', type: 'cannon', side: 'red', avatar: '💣', char: '炮', name: '霹靂炮', x: cx, y: 9 }];
     selectedPiece = pieces[0];
     const used = new Set([`${cx},9`]);
 
-    // 過河後第 6~10 橫行（y = 0~4）隨機出現合共 6 個目標敵軍（1大糧倉 + 5小糧倉）
+    // 1. 內置必勝路線演算：大糧倉所在列（bigCol）保證與底線之間「有且僅有 1 個炮架」，絕無其他阻擋
     const bigCol = Math.floor(Math.random() * 9);
     const bigRow = Math.floor(Math.random() * 3); // y = 0~2
     pieces.push({ id: 'granary_big_' + Math.random(), type: 'king', side: 'black', avatar: '🏯', char: '大倉', name: '楚軍大糧倉(+30分)', pts: 30, x: bigCol, y: bigRow });
     used.add(`${bigCol},${bigRow}`);
 
+    // 在大糧倉正前方的己方陣地（y = 5~8）放入唯一的炮架
+    const guaranteedMountRow = 5 + Math.floor(Math.random() * 4);
+    pieces.push({ id: `mount_guaranteed_${Math.random()}`, type: 'advisor', side: 'black', avatar: '🪨', char: '炮架', name: '山石炮架', isMount: true, x: bigCol, y: guaranteedMountRow });
+    used.add(`${bigCol},${guaranteedMountRow}`);
+
+    // 2. 其餘 5 個小糧倉隨機分佈在過河後第 6~10 橫行（y = 0~4），避開 bigCol 以確保大糧倉路線絕對暢通
     let smallAdded = 0;
     while (smallAdded < 5) {
         const sx = Math.floor(Math.random() * 9), sy = Math.floor(Math.random() * 5);
-        if (!used.has(`${sx},${sy}`)) {
+        if (sx !== bigCol && !used.has(`${sx},${sy}`)) {
             used.add(`${sx},${sy}`);
             pieces.push({ id: 'granary_sm_' + smallAdded + '_' + Math.random(), type: 'pawn', side: 'black', avatar: '⛺', char: '小倉', name: '小糧倉(+10分)', pts: 10, x: sx, y: sy });
             smallAdded++;
         }
     }
 
-    // 第 2~5 橫行（y = 5~8）每列隨機出現 0~2 個炮架
+    // 3. 第 2~5 橫行（y = 5~8）其餘各列隨機出現 0~2 個炮架
     for (let col = 0; col < 9; col++) {
-        const count = (col === bigCol) ? 1 : Math.floor(Math.random() * 3); // 大糧倉列保證有 1 個炮架
+        if (col === bigCol) continue; // bigCol 已經精準放好 1 個炮架，不再多放
+        const count = Math.floor(Math.random() * 3); // 0, 1, 或 2
         const rows = [5, 6, 7, 8].sort(() => Math.random() - 0.5);
         for (let i = 0; i < count; i++) {
             const my = rows[i];
@@ -79,6 +85,30 @@ function generateCannonBoard() {
     }
 
     drawBoard(); renderPieces(); updateCannonMiniGameHUD();
+}
+// 敵軍爆炸擴散特效（取代全螢幕震動）
+function showCannonExplosion(x, y, isBig) {
+    const boom = document.createElement('div');
+    boom.className = 'mg-boom';
+    boom.innerText = isBig ? '💥🔥' : '💥';
+    boom.style.cssText = `
+        position: absolute;
+        left: ${OFF + x * CELL}px;
+        top: ${OFF + y * CELL}px;
+        transform: translate(-50%, -50%) scale(0.5);
+        font-size: ${isBig ? '2.4rem' : '1.9rem'};
+        pointer-events: none;
+        z-index: 45;
+        opacity: 1;
+        filter: drop-shadow(0 0 10px #ff6b00);
+        transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.45s ease-out;
+    `;
+    gridLayer.appendChild(boom);
+    requestAnimationFrame(() => {
+        boom.style.transform = `translate(-50%, -50%) scale(${isBig ? 1.8 : 1.45})`;
+        boom.style.opacity = '0';
+    });
+    setTimeout(() => boom.remove(), 480);
 }
 
 function updateCannonMiniGameHUD() {
@@ -101,7 +131,6 @@ function moveCannonInMiniGame(tx, ty) {
         mgCannonMoves++;
         playMoveSound();
 
-        // 若滿 2 個回合仍未吃棋，立即刷新地圖
         if (mgCannonMoves >= 2) {
             showMgFloatingText(tx, 9, '🔄 2回合未吃棋，地圖刷新！', '#48dbfb');
             generateCannonBoard();
@@ -120,13 +149,13 @@ function moveCannonInMiniGame(tx, ty) {
         }
         if (between === 1) {
             const pts = targetPiece.pts || 10;
+            const isBig = pts >= 30;
             mgCannonScore += pts;
             mgCannonShots++;
             playCaptureSound();
-            boardWrapper.classList.add('shake');
-            setTimeout(() => boardWrapper.classList.remove('shake'), 250);
-            showMgFloatingText(tx, ty, pts >= 30 ? '💥 轟毀大糧倉！+30分' : '🔥 轟毀小糧倉！+10分', pts >= 30 ? '#f1c40f' : '#2ecc71');
-            // 得分後立即刷新地圖
+            // 觸發敵軍爆炸特效，不震動整個棋盤
+            showCannonExplosion(tx, ty, isBig);
+            showMgFloatingText(tx, ty, isBig ? '💥 轟毀大糧倉！+30分' : '🔥 轟毀小糧倉！+10分', isBig ? '#f1c40f' : '#2ecc71');
             generateCannonBoard();
         } else {
             playWarnSound();
