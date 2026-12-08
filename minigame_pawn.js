@@ -1,12 +1,12 @@
 let mgPawnTimer = null, mgPawnTick = 0, mgPawnTimeLeft = 60;
 let mgPawnPower = 20, mgPawnStage = 1, mgPawnKills = 0, mgPawnDrumLeft = 2;
 
-// 擴充至 16 級完整軍功官階，增加闖關晉升與收集成就感
+// 20 級完整秦漢軍功官階表（第 1 階「過河小卒」至第 20 階「封侯拜相」）
 const PAWN_RANKS = [
-    '過河小卒', '伍長', '什長', '屯長',
-    '百夫長', '軍候', '千夫長', '牙門將',
-    '裨將軍', '偏將軍', '討逆將軍', '征西將軍',
-    '鎮國大將軍', '驃騎將軍', '大司馬', '封侯拜相'
+    '過河小卒', '伍長', '什長', '屯長', '百夫長',
+    '軍候', '千夫長', '別部司馬', '軍司馬', '牙門將',
+    '裨將軍', '偏將軍', '討逆將軍', '征西將軍', '鎮國大將軍',
+    '車騎將軍', '驃騎將軍', '大將軍', '大司馬', '封侯拜相'
 ];
 
 function startPawnMiniGame() {
@@ -19,9 +19,9 @@ function startPawnMiniGame() {
     txt.innerHTML = `
         <h2 style="color:#f1c40f; margin-bottom:12px;">🔥 兵之試煉：小兵封侯</h2>
         <div style="text-align:left; display:inline-block; color:#f0e6d2; line-height:1.8; font-size:0.95rem; background:rgba(0,0,0,0.4); padding:14px 18px; border-radius:8px; border:1px solid #8c6239;">
-            <p style="margin:4px 0;">♟️ <b>過河小卒：</b>從己方第 4 線中央出發，只能<b>向前、向左、向右</b>移動（支援 <b>↑←→ / WAD</b>）。</p>
-            <p style="margin:4px 0;">⚔️ <b>過河吞併：</b>過河後 4 條線內有 <b>6～8 名敵兵</b>（<b>+5/+10 戰力</b>），吞併後斬殺底線<b>楚將(👹)</b>即可晉升！</p>
-            <p style="margin:4px 0;">🎖️ <b>十六階封侯：</b>從「過河小卒」一路晉升至「封侯拜相」，共 <b>16 階官職</b>等你收集！</p>
+            <p style="margin:4px 0;">♟️ <b>卒子規則：</b>從己方第 4 線中央出發，<b>未過河前只能向前</b>；<b>過河後</b>才可向前、向左、向右移動（支援 <b>↑←→ / WAD</b>）。</p>
+            <p style="margin:4px 0;">⚔️ <b>過河吞併：</b>過河後 4 條線內有 <b>6～8 名敵兵</b>（<b>+10/+15 戰力</b>），吞併壯大後斬殺底線<b>楚將(👹)</b>（首關 50 戰力，每關 +50）即可晉升！</p>
+            <p style="margin:4px 0;">🎖️ <b>二十階封侯：</b>從「過河小卒」一路晉升至「封侯拜相」，共 <b>20 階官職</b>等你收集！</p>
             <p style="margin:4px 0;">🥁 <b>戰歌鼓舞：</b>每局有 <b>2 次</b>機會點擊棋盤上方戰歌按鈕，立刻 <b>+100 戰力</b>（限時 60 秒）。</p>
         </div>
         <div style="margin-top:18px; display:flex; gap:12px; justify-content:center;">
@@ -42,8 +42,8 @@ function beginPawnMiniGameLoop() {
     document.getElementById('chapter-title').innerText = '🔥 兵之試煉：小兵封侯（60秒）';
     document.getElementById('speaker-name').innerText = '韓信（帥）';
     document.getElementById('speaker-name').style.color = '#f1c40f';
-    document.getElementById('dialogue-text').innerText = '「過河後 4 條線內吞併敵兵（+5/+10戰力），斬殺底線楚將即可晉升官階！危急時可點擊棋盤上方的【🥁 擂響戰歌】！」';
-    document.getElementById('next-indicator').innerText = '● 共 16 階官職・自帶 2 次戰歌鼓舞（+100戰力）';
+    document.getElementById('dialogue-text').innerText = '「卒子未過河前只能勇往直前！過河後可左右橫移吞併敵兵，斬殺底線楚將（首關 50 戰力，每關 +50）晉升官階！」';
+    document.getElementById('next-indicator').innerText = '● 共 20 階官職・自帶 2 次戰歌鼓舞（+100戰力）';
     mgPawnTimer = setInterval(updatePawnMiniGameLoop, 100);
 }
 
@@ -52,7 +52,6 @@ function stopPawnMiniGame() {
     document.querySelectorAll('.mg-fx, .mg-arrow-warn, #pawn-drum-bar').forEach(el => el.remove());
 }
 
-// 將戰歌按鈕移出棋盤外正上方，完全不遮擋底線敵將與棋盤
 function createPawnDrumBtn() {
     const old = document.getElementById('pawn-drum-bar');
     if (old) old.remove();
@@ -97,9 +96,8 @@ function getPawnRankName() {
 
 function setupPawnStage(stage) {
     document.querySelectorAll('.mg-arrow-warn').forEach(el => el.remove());
-    const bossPower = 10 + stage * 35;
+    const bossPower = stage * 50;
 
-    // 玩家固定由第 4 橫線正中央 (x=4, y=6) 出發，最後一條線 (y=0) 只有正中央敵將
     pieces = [
         { id: 'pawn_hero', type: 'pawn', side: 'red', avatar: '🔥', char: '兵', name: `漢軍${getPawnRankName()} (戰力:${mgPawnPower})`, x: 4, y: 6 },
         { id: 'pawn_boss', type: 'king', side: 'black', avatar: '👹', char: '將', name: `楚將 (戰力:${bossPower})`, power: bossPower, isBoss: true, x: 4, y: 0 }
@@ -107,18 +105,17 @@ function setupPawnStage(stage) {
     selectedPiece = pieces[0];
     const used = new Set(['4,6', '4,0']);
 
-    // 對方士兵嚴格限制在「過河後 4 條線內」（y = 1, 2, 3, 4），絕不佔用最後一條線 (y = 0)
-    const enemyCount = 6 + Math.floor(Math.random() * 3); // 6~8 個
+    const enemyCount = 6 + Math.floor(Math.random() * 3);
     let added = 0;
     while (added < enemyCount) {
         const ex = Math.floor(Math.random() * 9);
-        const ey = 1 + Math.floor(Math.random() * 4); // y = 1 ~ 4
+        const ey = 1 + Math.floor(Math.random() * 4);
         if (!used.has(`${ex},${ey}`)) {
             used.add(`${ex},${ey}`);
-            const pwr = Math.random() < 0.5 ? 5 : 10;
+            const pwr = Math.random() < 0.5 ? 10 : 15;
             pieces.push({
                 id: `mob_${stage}_${added}`, type: 'pawn', side: 'black',
-                avatar: pwr === 10 ? '⚔️' : '🛡️', char: '卒',
+                avatar: pwr === 15 ? '⚔️' : '🛡️', char: '卒',
                 name: `楚卒 (+${pwr}戰力)`, power: pwr, x: ex, y: ey
             });
             added++;
@@ -161,10 +158,19 @@ function movePawnInMiniGame(tx, ty) {
     }
 
     const dx = tx - hero.x, dy = ty - hero.y;
-    const isValidStep = (dy === -1 && dx === 0) || (dy === 0 && Math.abs(dx) === 1);
+    const hasCrossedRiver = hero.y <= 4;
+
+    const isValidStep = hasCrossedRiver
+        ? ((dy === -1 && dx === 0) || (dy === 0 && Math.abs(dx) === 1))
+        : (dy === -1 && dx === 0);
+
     if (!isValidStep) {
         playWarnSound();
-        if (dy > 0) showMgFloatingText(hero.x, hero.y, '❌ 過河卒子不後退！', '#ff4757');
+        if (dy > 0) {
+            showMgFloatingText(hero.x, hero.y, '❌ 過河卒子不後退！', '#ff4757');
+        } else if (!hasCrossedRiver && dy === 0 && Math.abs(dx) === 1) {
+            showMgFloatingText(hero.x, hero.y, '❌ 卒子未過河，不能左右移動！', '#ff4757');
+        }
         return;
     }
 
@@ -195,6 +201,9 @@ function movePawnInMiniGame(tx, ty) {
         }
     } else {
         hero.x = tx; hero.y = ty; playMoveSound();
+        if (hero.y === 4 && dy === -1) {
+            showMgFloatingText(tx, ty, '🌊 成功過河！解鎖左右橫移！', '#48dbfb');
+        }
     }
 
     renderPieces(); renderPawnPowerBadges(); updatePawnMiniGameHUD();
